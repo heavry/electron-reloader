@@ -87,7 +87,32 @@ module.exports = (moduleObject, options = {}) => {
 			// Prevent multiple instances of Electron from being started due to the change
 			// handler being called multiple times before the original instance exits.
 			if (!isRelaunching) {
-				electron.app.relaunch();
+				const {spawn} = require('child_process');
+
+				// Check if running through the default Electron app (development mode)
+				const isDefaultApp = process.defaultApp ||
+					(/node_modules[/\\]electron[/\\]/.test(process.execPath) &&
+					 process.argv.length >= 2 &&
+					 /[/\\]index\.js$/.test(process.argv[1]));
+
+				if (isDefaultApp) {
+					// Development mode: spawn with inherited stdio to keep terminal attached
+					try {
+						const electronPath = process.execPath;
+						const appPath = process.argv[1];
+						const args = process.argv.slice(2);
+
+						spawn(electronPath, [appPath, ...args], {
+							stdio: 'inherit',
+							cwd: process.cwd(),
+							detached: true
+						});
+					} catch {}
+				} else {
+					// Packaged app: use standard relaunch
+					electron.app.relaunch();
+				}
+
 				electron.app.exit(0);
 			}
 
